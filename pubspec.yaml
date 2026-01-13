@@ -1,0 +1,56 @@
+name: woo_manager_app
+description: WooCommerce本地管理器 - Flutter移动应用版本
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # 状态管理
+  provider: ^6.1.1
+  
+  # 网络请求
+  dio: ^5.4.0
+  
+  # 本地存储
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  shared_preferences: ^2.2.2
+  
+  # 路径处理
+  path_provider: ^2.1.1
+  
+  # 扫码功能
+  mobile_scanner: ^4.0.1
+  
+  # 图片缓存
+  cached_network_image: ^3.3.0
+  
+  # UI组件
+  flutter_svg: ^2.0.9
+  
+  # 网络状态检测
+  connectivity_plus: ^5.0.2
+  
+  # 权限请求
+  permission_handler: ^11.1.0
+  
+  # 日期格式化
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+  build_runner: ^2.4.7
+  hive_generator: ^2.0.1
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
