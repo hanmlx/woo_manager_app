@@ -25,6 +25,9 @@ class _POSScreenState extends State<POSScreen> {
   DateTime? _lastKeyPressTime;
   static const Duration _scanGunTimeout = Duration(milliseconds: 100);
 
+  // 手机端购物车全屏展开状态
+  bool _isCartExpanded = false;
+
   @override
   void initState() {
     super.initState();
@@ -143,20 +146,28 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildMobileLayout() {
-    return Column(
+    return Stack(
       children: [
-        Expanded(
-          flex: 2,
-          child: _buildProductSection(),
+        Column(
+          children: [
+            Expanded(
+              flex: 2,
+              child: _buildProductSection(),
+            ),
+            Container(
+              height: 1,
+              color: Colors.grey[300],
+            ),
+            Expanded(
+              flex: 1,
+              child: _buildCartSection(),
+            ),
+          ],
         ),
-        Container(
-          height: 1,
-          color: Colors.grey[300],
-        ),
-        Expanded(
-          flex: 1,
-          child: _buildCartSection(),
-        ),
+        if (_isCartExpanded)
+          Positioned.fill(
+            child: _buildFullScreenCart(),
+          ),
       ],
     );
   }
@@ -436,6 +447,7 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildCartSection() {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
     return Container(
       color: Colors.white,
       child: Column(
@@ -446,42 +458,46 @@ class _POSScreenState extends State<POSScreen> {
           ),
           _buildCartSummary(),
           _buildCheckoutButton(),
+          if (isSmallScreen && !_isCartExpanded)
+            _buildExpandButton(),
         ],
       ),
     );
   }
 
   Widget _buildCartHeader() {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: isSmallScreen ? 4 : 8),
       decoration: BoxDecoration(
         color: Colors.green[600],
       ),
       child: Row(
         children: [
-          const Icon(Icons.shopping_cart, color: Colors.white),
-          const SizedBox(width: 8),
+          Icon(Icons.shopping_cart, color: Colors.white, size: isSmallScreen ? 14 : 18),
+          SizedBox(width: isSmallScreen ? 4 : 6),
           Expanded(
             child: Text(
               AppLocalizations.get('cart'),
-              style: const TextStyle(
+              style: TextStyle(
                 color: Colors.white,
-                fontSize: 18,
+                fontSize: isSmallScreen ? 13 : 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 6 : 8, vertical: isSmallScreen ? 1 : 2),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(isSmallScreen ? 6 : 10),
             ),
             child: Text(
               '${_cartItems.fold(0, (sum, item) => sum + item.quantity)} 件',
               style: TextStyle(
                 color: Colors.green[600],
                 fontWeight: FontWeight.bold,
+                fontSize: isSmallScreen ? 10 : 12,
               ),
             ),
           ),
@@ -522,8 +538,9 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildCartList() {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
     return ListView.separated(
-      padding: const EdgeInsets.all(8),
+      padding: EdgeInsets.all(isSmallScreen ? 4 : 8),
       itemCount: _cartItems.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
       itemBuilder: (context, index) {
@@ -538,7 +555,7 @@ class _POSScreenState extends State<POSScreen> {
     final isSmallScreen = MediaQuery.of(context).size.width < 600;
 
     return Padding(
-      padding: EdgeInsets.all(isSmallScreen ? 6 : 8),
+      padding: EdgeInsets.all(isSmallScreen ? 3 : 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -546,36 +563,36 @@ class _POSScreenState extends State<POSScreen> {
             children: [
               if (product.images.isNotEmpty)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(isSmallScreen ? 6 : 8),
                   child: CachedNetworkImage(
                     imageUrl: product.images.first.src,
-                    width: isSmallScreen ? 40 : 50,
-                    height: isSmallScreen ? 40 : 50,
+                    width: isSmallScreen ? 32 : 45,
+                    height: isSmallScreen ? 32 : 45,
                     fit: BoxFit.cover,
                     placeholder: (_, __) => Container(
-                      width: isSmallScreen ? 40 : 50,
-                      height: isSmallScreen ? 40 : 50,
+                      width: isSmallScreen ? 32 : 45,
+                      height: isSmallScreen ? 32 : 45,
                       color: Colors.grey[200],
                     ),
                     errorWidget: (_, __, ___) => Container(
-                      width: isSmallScreen ? 40 : 50,
-                      height: isSmallScreen ? 40 : 50,
+                      width: isSmallScreen ? 32 : 45,
+                      height: isSmallScreen ? 32 : 45,
                       color: Colors.grey[200],
-                      child: const Icon(Icons.image_not_supported, size: 24),
+                      child: Icon(Icons.image_not_supported, size: isSmallScreen ? 16 : 20),
                     ),
                   ),
                 )
               else
                 Container(
-                  width: isSmallScreen ? 40 : 50,
-                  height: isSmallScreen ? 40 : 50,
+                  width: isSmallScreen ? 32 : 45,
+                  height: isSmallScreen ? 32 : 45,
                   decoration: BoxDecoration(
                     color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(isSmallScreen ? 6 : 8),
                   ),
-                  child: const Icon(Icons.inventory_2, size: 24, color: Colors.grey),
+                  child: Icon(Icons.inventory_2, size: isSmallScreen ? 16 : 20, color: Colors.grey),
                 ),
-              SizedBox(width: isSmallScreen ? 8 : 12),
+              SizedBox(width: isSmallScreen ? 5 : 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,24 +601,24 @@ class _POSScreenState extends State<POSScreen> {
                       product.name,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: isSmallScreen ? 13 : 14,
+                        fontSize: isSmallScreen ? 11 : 13,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 3 : 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: Colors.blue[50],
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: BorderRadius.circular(isSmallScreen ? 2 : 3),
                         border: Border.all(color: Colors.blue[200]!, width: 1),
                       ),
                       child: Text(
                         'SKU: ${product.sku}',
                         style: TextStyle(
                           color: Colors.blue[800],
-                          fontSize: isSmallScreen ? 10 : 11,
+                          fontSize: isSmallScreen ? 8 : 10,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -613,19 +630,19 @@ class _POSScreenState extends State<POSScreen> {
                 '€${product.price}',
                 style: TextStyle(
                   color: Colors.grey[600],
-                  fontSize: isSmallScreen ? 11 : 12,
+                  fontSize: isSmallScreen ? 9 : 11,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: isSmallScreen ? 4 : 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
                 decoration: BoxDecoration(
                   border: Border.all(color: Colors.grey[300]!),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(isSmallScreen ? 4 : 6),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -634,27 +651,27 @@ class _POSScreenState extends State<POSScreen> {
                       onTap: item.quantity > 1 ? () => _updateQuantity(item, -1) : null,
                       child: Container(
                         padding: EdgeInsets.symmetric(
-                          horizontal: isSmallScreen ? 10 : 12,
-                          vertical: isSmallScreen ? 6 : 8,
+                          horizontal: isSmallScreen ? 6 : 10,
+                          vertical: isSmallScreen ? 3 : 6,
                         ),
                         child: Text(
                           '-',
                           style: TextStyle(
                             color: item.quantity > 1 ? Colors.black : Colors.grey,
                             fontWeight: FontWeight.bold,
-                            fontSize: isSmallScreen ? 14 : 16,
+                            fontSize: isSmallScreen ? 11 : 14,
                           ),
                         ),
                       ),
                     ),
                     SizedBox(
-                      width: isSmallScreen ? 32 : 40,
+                      width: isSmallScreen ? 24 : 32,
                       child: Text(
                         '${item.quantity}',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: isSmallScreen ? 14 : 16,
+                          fontSize: isSmallScreen ? 11 : 14,
                         ),
                       ),
                     ),
@@ -662,15 +679,15 @@ class _POSScreenState extends State<POSScreen> {
                       onTap: () => _updateQuantity(item, 1),
                       child: Container(
                         padding: EdgeInsets.symmetric(
-                          horizontal: isSmallScreen ? 10 : 12,
-                          vertical: isSmallScreen ? 6 : 8,
+                          horizontal: isSmallScreen ? 6 : 10,
+                          vertical: isSmallScreen ? 3 : 6,
                         ),
                         child: Text(
                           '+',
                           style: TextStyle(
                             color: Colors.green,
                             fontWeight: FontWeight.bold,
-                            fontSize: isSmallScreen ? 14 : 16,
+                            fontSize: isSmallScreen ? 11 : 14,
                           ),
                         ),
                       ),
@@ -682,11 +699,11 @@ class _POSScreenState extends State<POSScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '€$subtotal',
+                    '€${subtotal.toStringAsFixed(2)}',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: Colors.green,
-                      fontSize: isSmallScreen ? 14 : 16,
+                      fontSize: isSmallScreen ? 11 : 14,
                     ),
                   ),
                   GestureDetector(
@@ -695,7 +712,7 @@ class _POSScreenState extends State<POSScreen> {
                       '删除',
                       style: TextStyle(
                         color: Colors.red[400],
-                        fontSize: isSmallScreen ? 10 : 12,
+                        fontSize: isSmallScreen ? 8 : 10,
                       ),
                     ),
                   ),
@@ -709,6 +726,7 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildCartSummary() {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
     final subtotal = _cartItems.fold(
       0.0,
       (sum, item) => sum + double.parse(item.product.price) * item.quantity,
@@ -716,19 +734,20 @@ class _POSScreenState extends State<POSScreen> {
     final total = subtotal;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 4 : 8, vertical: 0),
       decoration: BoxDecoration(
         color: Colors.grey[50],
         border: Border(top: BorderSide(color: Colors.grey[300]!)),
       ),
       child: Column(
         children: [
-          _buildSummaryRow('商品小计', '€$subtotal'),
-          _buildSummaryRow('折扣', '€0.00'),
-          const Divider(),
+          _buildSummaryRow('商品小计', '€${subtotal.toStringAsFixed(2)}', isSmallScreen),
+          _buildSummaryRow('折扣', '€0.00', isSmallScreen),
+          Divider(height: isSmallScreen ? 1 : 2),
           _buildSummaryRow(
             '合计',
-            '€$total',
+            '€${total.toStringAsFixed(2)}',
+            isSmallScreen,
             isTotal: true,
           ),
         ],
@@ -736,16 +755,16 @@ class _POSScreenState extends State<POSScreen> {
     );
   }
 
-  Widget _buildSummaryRow(String label, String value, {bool isTotal = false}) {
+  Widget _buildSummaryRow(String label, String value, bool isSmallScreen, {bool isTotal = false}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 0.5 : 1),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             label,
             style: TextStyle(
-              fontSize: isTotal ? 16 : 14,
+              fontSize: isSmallScreen ? (isTotal ? 11 : 9) : (isTotal ? 13 : 11),
               fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
               color: isTotal ? Colors.black87 : Colors.grey[600],
             ),
@@ -753,7 +772,7 @@ class _POSScreenState extends State<POSScreen> {
           Text(
             value,
             style: TextStyle(
-              fontSize: isTotal ? 20 : 14,
+              fontSize: isSmallScreen ? (isTotal ? 13 : 9) : (isTotal ? 15 : 11),
               fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
               color: isTotal ? Colors.green[700] : Colors.black87,
             ),
@@ -772,64 +791,149 @@ class _POSScreenState extends State<POSScreen> {
     final isSmallScreen = MediaQuery.of(context).size.width < 600;
 
     return Container(
-      padding: EdgeInsets.all(isSmallScreen ? 12 : 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
+      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 4 : 8, vertical: isSmallScreen ? 1 : 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '合计',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 9 : 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                '€${total.toStringAsFixed(2)}',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 13 : 17,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green[700],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: isSmallScreen ? 1 : 4),
+          SizedBox(
+            width: double.infinity,
+            height: isSmallScreen ? 26 : 40,
+            child: ElevatedButton(
+              onPressed: _cartItems.isEmpty ? null : _showCheckoutDialog,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green[600],
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: Colors.grey[300],
+                disabledForegroundColor: Colors.grey,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(isSmallScreen ? 4 : 8),
+                ),
+              ),
+              child: Text(
+                '立即结账',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 9 : 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ),
         ],
       ),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    );
+  }
+
+  Widget _buildExpandButton() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.grey[100],
+        border: Border(top: BorderSide(color: Colors.grey[300]!)),
+      ),
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _isCartExpanded = true;
+          });
+        },
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  '合计',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  '€$total',
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 26 : 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.green[700],
-                  ),
-                ),
-              ],
+            Icon(Icons.fullscreen, size: 18, color: Colors.grey[600]),
+            const SizedBox(width: 8),
+            Text(
+              '点击展开购物车',
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey[600],
+                fontWeight: FontWeight.w500,
+              ),
             ),
-            SizedBox(height: isSmallScreen ? 8 : 12),
-            SizedBox(
-              width: double.infinity,
-              height: isSmallScreen ? 48 : 56,
-              child: ElevatedButton(
-                onPressed: _cartItems.isEmpty ? null : _showCheckoutDialog,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green[600],
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.grey[300],
-                  disabledForegroundColor: Colors.grey,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFullScreenCart() {
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _isCartExpanded = false;
+        });
+      },
+      child: Container(
+        color: Colors.black54,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              constraints: const BoxConstraints(maxHeight: 500),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: [
+                  _buildCartHeader(),
+                  Expanded(
+                    child: _cartItems.isEmpty ? _buildEmptyCart() : _buildCartList(),
                   ),
-                ),
-                child: Text(
-                  '立即结账',
-                  style: TextStyle(
-                    fontSize: isSmallScreen ? 16 : 18,
-                    fontWeight: FontWeight.bold,
+                  _buildCartSummary(),
+                  _buildCheckoutButton(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[50],
+                      border: Border(top: BorderSide(color: Colors.grey[300]!)),
+                    ),
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _isCartExpanded = false;
+                        });
+                      },
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.fullscreen_exit, size: 18, color: Colors.grey[600]),
+                          const SizedBox(width: 8),
+                          Text(
+                            '点击关闭',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey[600],
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],
@@ -970,7 +1074,7 @@ class _POSScreenState extends State<POSScreen> {
           children: [
             _buildCheckoutRow('商品数量', '${_cartItems.fold(0, (sum, item) => sum + item.quantity)} 件'),
             const Divider(),
-            _buildCheckoutRow('应收金额', '€$total', isTotal: true),
+            _buildCheckoutRow('应收金额', '€${total.toStringAsFixed(2)}', isTotal: true),
           ],
         ),
         actions: [
