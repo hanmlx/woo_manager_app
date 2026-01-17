@@ -151,7 +151,7 @@ class _POSScreenState extends State<POSScreen> {
         Column(
           children: [
             Expanded(
-              flex: 2,
+              flex: 1,
               child: _buildProductSection(),
             ),
             Container(
@@ -159,7 +159,7 @@ class _POSScreenState extends State<POSScreen> {
               color: Colors.grey[300],
             ),
             Expanded(
-              flex: 1,
+              flex: 2,
               child: _buildCartSection(),
             ),
           ],
@@ -173,6 +173,7 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildProductSection() {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
     return Column(
       children: [
         _buildSearchHeader(),
@@ -186,8 +187,9 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildSearchHeader() {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 8 : 16, vertical: isSmallScreen ? 6 : 16),
       color: Colors.white,
       child: Row(
         children: [
@@ -197,24 +199,30 @@ class _POSScreenState extends State<POSScreen> {
               focusNode: _searchFocusNode,
               decoration: InputDecoration(
                 hintText: AppLocalizations.get('searchProduct'),
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: Icon(Icons.search, size: isSmallScreen ? 18 : 24),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear),
+                        icon: Icon(Icons.clear, size: isSmallScreen ? 16 : 20),
                         onPressed: () {
                           _searchController.clear();
                           setState(() => _searchResults = []);
                         },
+                        padding: EdgeInsets.all(isSmallScreen ? 4 : 8),
                       )
                     : null,
                 filled: true,
                 fillColor: Colors.grey[100],
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(isSmallScreen ? 8 : 12),
                   borderSide: BorderSide.none,
+                ),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: isSmallScreen ? 10 : 12,
+                  vertical: isSmallScreen ? 6 : 12,
                 ),
               ),
               textInputAction: TextInputAction.search,
+              style: TextStyle(fontSize: isSmallScreen ? 12 : 14),
               onChanged: (value) {
                 if (value.isEmpty) {
                   setState(() => _searchResults = []);
@@ -223,20 +231,20 @@ class _POSScreenState extends State<POSScreen> {
               onSubmitted: (_) => _searchProducts(),
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: isSmallScreen ? 6 : 12),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 8 : 12, vertical: isSmallScreen ? 4 : 8),
             decoration: BoxDecoration(
               color: Colors.blue[50],
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(isSmallScreen ? 6 : 8),
             ),
             child: Row(
               children: [
-                Icon(Icons.qr_code_scanner, color: Colors.blue[700], size: 20),
-                const SizedBox(width: 4),
+                Icon(Icons.qr_code_scanner, color: Colors.blue[700], size: isSmallScreen ? 16 : 20),
+                SizedBox(width: isSmallScreen ? 2 : 4),
                 Text(
                   '扫码',
-                  style: TextStyle(color: Colors.blue[700], fontSize: 12),
+                  style: TextStyle(color: Colors.blue[700], fontSize: isSmallScreen ? 10 : 12),
                 ),
               ],
             ),
@@ -247,40 +255,46 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.grey[200],
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.search_outlined,
-              size: 64,
-              color: Colors.grey[400],
-            ),
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
+    return SingleChildScrollView(
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 16 : 32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+                decoration: BoxDecoration(
+                  color: Colors.grey[200],
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.search_outlined,
+                  size: isSmallScreen ? 40 : 64,
+                  color: Colors.grey[400],
+                ),
+              ),
+              SizedBox(height: isSmallScreen ? 16 : 24),
+              Text(
+                '搜索商品或扫码',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 14 : 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey[600],
+                ),
+              ),
+              SizedBox(height: isSmallScreen ? 4 : 8),
+              Text(
+                '输入商品名称、SKU 或 EAN 码',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 10 : 14,
+                  color: Colors.grey[500],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          Text(
-            '搜索商品或扫码',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '输入商品名称、SKU 或 EAN 码',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[500],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -290,11 +304,11 @@ class _POSScreenState extends State<POSScreen> {
     final crossAxisCount = isSmallScreen ? 2 : 3;
     
     return GridView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(isSmallScreen ? 6 : 12),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
-        crossAxisSpacing: isSmallScreen ? 8 : 12,
-        mainAxisSpacing: isSmallScreen ? 8 : 12,
+        crossAxisSpacing: isSmallScreen ? 6 : 12,
+        mainAxisSpacing: isSmallScreen ? 6 : 12,
         childAspectRatio: isSmallScreen ? 0.7 : 0.75,
       ),
       itemCount: _searchResults.length,
@@ -309,6 +323,7 @@ class _POSScreenState extends State<POSScreen> {
     final inStock = product.stockQuantity == null || product.stockQuantity! > 0;
     final isDiscounted = product.salePrice.isNotEmpty && 
                          product.salePrice != product.price;
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -325,91 +340,95 @@ class _POSScreenState extends State<POSScreen> {
                       fit: BoxFit.cover,
                       placeholder: (context, url) => Container(
                         color: Colors.grey[200],
-                        child: const Center(
-                          child: CircularProgressIndicator(),
+                        child: Center(
+                          child: SizedBox(
+                            width: isSmallScreen ? 20 : 24,
+                            height: isSmallScreen ? 20 : 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
                         ),
                       ),
                       errorWidget: (context, url, error) => Container(
                         color: Colors.grey[200],
-                        child: Icon(Icons.image_not_supported, color: Colors.grey[400]),
+                        child: Icon(Icons.image_not_supported, color: Colors.grey[400], size: isSmallScreen ? 32 : 48),
                       ),
                     )
                   : Container(
                       color: Colors.grey[200],
-                      child: Icon(Icons.inventory_2, size: 48, color: Colors.grey[400]),
+                      child: Icon(Icons.inventory_2, size: isSmallScreen ? 32 : 48, color: Colors.grey[400]),
                     ),
             ),
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: EdgeInsets.all(isSmallScreen ? 6 : 10),
               color: inStock ? Colors.white : Colors.red[50],
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     product.name,
-                    style: const TextStyle(
-                      fontSize: 13,
+                    style: TextStyle(
+                      fontSize: isSmallScreen ? 10 : 13,
                       fontWeight: FontWeight.bold,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 4),
+                  SizedBox(height: isSmallScreen ? 2 : 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 4 : 6, vertical: isSmallScreen ? 1 : 3),
                     decoration: BoxDecoration(
                       color: Colors.blue[50],
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(isSmallScreen ? 3 : 4),
                       border: Border.all(color: Colors.blue[200]!, width: 1),
                     ),
                     child: Text(
                       'SKU: ${product.sku}',
                       style: TextStyle(
                         color: Colors.blue[800],
-                        fontSize: 11,
+                        fontSize: isSmallScreen ? 8 : 11,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: isSmallScreen ? 3 : 6),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       if (!inStock)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 4 : 6, vertical: isSmallScreen ? 1 : 2),
                           decoration: BoxDecoration(
                             color: Colors.red,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(isSmallScreen ? 3 : 4),
                           ),
-                          child: const Text(
+                          child: Text(
                             '缺货',
-                            style: TextStyle(color: Colors.white, fontSize: 10),
+                            style: TextStyle(color: Colors.white, fontSize: isSmallScreen ? 8 : 10),
                           ),
                         )
                       else if (product.stockQuantity != null && product.stockQuantity! < 5)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 4 : 6, vertical: isSmallScreen ? 1 : 2),
                           decoration: BoxDecoration(
                             color: Colors.orange,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(isSmallScreen ? 3 : 4),
                           ),
                           child: Text(
                             '库存: ${product.stockQuantity}',
-                            style: const TextStyle(color: Colors.white, fontSize: 10),
+                            style: TextStyle(color: Colors.white, fontSize: isSmallScreen ? 8 : 10),
                           ),
                         )
                       else
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 4 : 6, vertical: isSmallScreen ? 1 : 2),
                           decoration: BoxDecoration(
                             color: Colors.green[50],
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(isSmallScreen ? 3 : 4),
                             border: Border.all(color: Colors.green[300]!),
                           ),
                           child: Text(
                             '库存充足',
-                            style: TextStyle(color: Colors.green[700], fontSize: 10),
+                            style: TextStyle(color: Colors.green[700], fontSize: isSmallScreen ? 8 : 10),
                           ),
                         ),
                       Row(
@@ -420,15 +439,15 @@ class _POSScreenState extends State<POSScreen> {
                               style: TextStyle(
                                 color: Colors.grey[600],
                                 decoration: TextDecoration.lineThrough,
-                                fontSize: 11,
+                                fontSize: isSmallScreen ? 8 : 11,
                               ),
                             ),
-                            const SizedBox(width: 4),
+                            SizedBox(width: isSmallScreen ? 2 : 4),
                           ],
                           Text(
                             isDiscounted ? '€${product.salePrice}' : '€${product.price}',
                             style: TextStyle(
-                              fontSize: 15,
+                              fontSize: isSmallScreen ? 11 : 15,
                               fontWeight: FontWeight.bold,
                               color: isDiscounted ? Colors.red : Colors.green[700],
                             ),
@@ -507,32 +526,41 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildEmptyCart() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.shopping_basket_outlined,
-            size: 80,
-            color: Colors.grey[300],
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final iconSize = isSmallScreen ? (screenHeight < 600 ? 50.0 : 70.0) : 80.0;
+
+    return SingleChildScrollView(
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 16 : 32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.shopping_basket_outlined,
+                size: iconSize,
+                color: Colors.grey[300],
+              ),
+              SizedBox(height: isSmallScreen ? 12 : 16),
+              Text(
+                '购物车为空',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 16 : 18,
+                  color: Colors.grey[600],
+                ),
+              ),
+              SizedBox(height: isSmallScreen ? 6 : 8),
+              Text(
+                '扫码或搜索添加商品',
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 12 : 14,
+                  color: Colors.grey[400],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            '购物车为空',
-            style: TextStyle(
-              fontSize: 18,
-              color: Colors.grey[600],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '扫码或搜索添加商品',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[400],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
