@@ -136,6 +136,7 @@ class AppLocalizations {
       'customerName': 'Customer Name',
       'paymentMethod': 'Payment Method',
       'createdAt': 'Created At',
+      'scanSuccess': 'Scan successful',
     },
     'fr': {
       'appName': 'Woo Manager',
@@ -271,6 +272,7 @@ class AppLocalizations {
       'customerName': 'Nom du Client',
       'paymentMethod': 'Méthode de Paiement',
       'createdAt': 'Créé le',
+      'scanSuccess': 'Scan réussi',
     },
     'zh': {
       'appName': 'Woo Manager',
@@ -406,6 +408,7 @@ class AppLocalizations {
       'customerName': '客户姓名',
       'paymentMethod': '支付方式',
       'createdAt': '创建时间',
+      'scanSuccess': '扫码成功',
     },
   };
 

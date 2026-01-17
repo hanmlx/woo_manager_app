@@ -66,12 +66,15 @@ class _ScanScreenState extends State<ScanScreen> {
               now.difference(_lastKeyPressTime!) < _scanGunTimeout;
 
           if (isScanGun) {
-            _handleScan(_barcodeBuffer);
+            // 延迟一小段时间再处理，避免键盘事件冲突
+            Future.delayed(const Duration(milliseconds: 10), () {
+              _handleScan(_barcodeBuffer);
+            });
           }
-
-          // 清空缓冲区
-          _barcodeBuffer = '';
         }
+
+        // 清空缓冲区
+        _barcodeBuffer = '';
         _lastKeyPressTime = null;
         return;
       }
@@ -110,11 +113,6 @@ class _ScanScreenState extends State<ScanScreen> {
 
   void _handleScan(String barcode) {
     final product = context.read<AppProvider>().scanProduct(barcode);
-    
-    setState(() {
-      _scannedProduct = product;
-      _isScanning = false;
-    });
 
     if (product != null) {
       // 保存扫描记录
@@ -124,16 +122,36 @@ class _ScanScreenState extends State<ScanScreen> {
         price: product.price,
         stock: product.stockQuantity,
       );
-      
+
       _storageService.addScanRecord(record);
       _loadScanHistory();
+
+      setState(() {
+        _scannedProduct = product;
+        _isScanning = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${AppLocalizations.get('scanSuccess')}: ${product.name}'),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.get('productNotFoundMsg')),
           backgroundColor: Colors.red,
+          duration: const Duration(seconds: 2),
         ),
       );
+
+      // 产品未找到时，重置为扫描状态
+      setState(() {
+        _scannedProduct = null;
+        _isScanning = true;
+      });
     }
   }
 
@@ -189,6 +207,7 @@ class _ScanScreenState extends State<ScanScreen> {
       decoration: BoxDecoration(
         color: Colors.grey[100],
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _barcodeBuffer.isNotEmpty ? Colors.blue : Colors.grey[300]!, width: 2),
       ),
       child: Center(
         child: Column(
@@ -215,6 +234,25 @@ class _ScanScreenState extends State<ScanScreen> {
                 color: Colors.grey[400],
               ),
             ),
+            if (_barcodeBuffer.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.blue[50],
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue),
+                ),
+                child: Text(
+                  '扫描中: $_barcodeBuffer',
+                  style: const TextStyle(
+                    color: Colors.blue,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
