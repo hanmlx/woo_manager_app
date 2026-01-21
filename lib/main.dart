@@ -5,7 +5,6 @@ import 'services/storage_service.dart';
 import 'screens/settings_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/orders_screen.dart';
-import 'screens/scan_screen.dart';
 import 'screens/more_screen.dart';
 import 'utils/constants.dart';
 import 'utils/app_localizations.dart';
@@ -64,7 +63,6 @@ class _MainScreenState extends State<MainScreen> {
   final List<Widget> _screens = [
     const ProductsScreen(),
     const OrdersScreen(),
-    const ScanScreen(),
     const MoreScreen(),
   ];
 
@@ -114,11 +112,6 @@ class _MainScreenState extends State<MainScreen> {
             icon: const Icon(Icons.receipt_long_outlined),
             selectedIcon: const Icon(Icons.receipt_long),
             label: AppLocalizations.get('orders'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.qr_code_scanner_outlined),
-            selectedIcon: const Icon(Icons.qr_code_scanner),
-            label: AppLocalizations.get('scan'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.more_horiz),

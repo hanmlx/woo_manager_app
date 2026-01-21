@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../models/product.dart';
 import '../widgets/product_card.dart';
+import '../services/scan_gun_service.dart';
 import '../utils/constants.dart';
 import '../utils/app_localizations.dart';
 
@@ -16,12 +16,8 @@ class ProductsScreen extends StatefulWidget {
 
 class _ProductsScreenState extends State<ProductsScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final ScanGunService _scanGunService = ScanGunService.instance;
   bool _isSearching = false;
-
-  // 扫码枪相关变量
-  String _barcodeBuffer = '';
-  DateTime? _lastKeyPressTime;
-  static const Duration _scanGunTimeout = Duration(milliseconds: 100);
 
   @override
   void initState() {
@@ -38,55 +34,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   /// 启用扫码枪监听
   void _enableScanGunListener() {
-    RawKeyboard.instance.addListener(_handleRawKeyEvent);
+    _scanGunService.enable(
+      onScanComplete: (barcode) {
+        _handleScanGunSearch(barcode);
+      },
+    );
   }
 
   /// 禁用扫码枪监听
   void _disableScanGunListener() {
-    RawKeyboard.instance.removeListener(_handleRawKeyEvent);
-  }
-
-  /// 处理原始键盘事件（扫码枪监听）
-  void _handleRawKeyEvent(RawKeyEvent event) {
-    if (event is RawKeyDownEvent) {
-      final now = DateTime.now();
-      final key = event.logicalKey;
-
-      // 如果是回车键，处理扫描结果
-      if (key == LogicalKeyboardKey.enter) {
-        if (_barcodeBuffer.isNotEmpty) {
-          // 判断是扫码枪还是手动输入
-          final isScanGun = _lastKeyPressTime != null &&
-              now.difference(_lastKeyPressTime!) < _scanGunTimeout;
-
-          if (isScanGun) {
-            // 扫码枪输入，直接搜索
-            _handleScanGunSearch(_barcodeBuffer);
-          }
-
-          // 清空缓冲区
-          _barcodeBuffer = '';
-        }
-        _lastKeyPressTime = null;
-        return;
-      }
-
-      // 如果是字符键，添加到缓冲区
-      if (event.character != null && event.character!.isNotEmpty) {
-        final character = event.character!;
-        // 只接受可打印字符
-        if (character.codeUnitAt(0) >= 32 && character.codeUnitAt(0) <= 126) {
-          _barcodeBuffer += character;
-          _lastKeyPressTime = now;
-
-          // 如果缓冲区超过一定长度，重置
-          if (_barcodeBuffer.length > 50) {
-            _barcodeBuffer = '';
-            _lastKeyPressTime = null;
-          }
-        }
-      }
-    }
+    _scanGunService.disable();
   }
 
   /// 处理扫码枪搜索
