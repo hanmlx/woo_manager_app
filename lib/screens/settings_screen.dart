@@ -4,6 +4,7 @@ import '../providers/app_provider.dart';
 import '../models/config.dart';
 import '../utils/app_localizations.dart';
 import 'config_screen.dart';
+import 'store_list_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -55,6 +56,95 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (context, appProvider, child) {
           return ListView(
             children: [
+              // 商店管理
+              Card(
+                margin: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.store,
+                              color: Colors.orange,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AppLocalizations.get('manageStores'),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  '${appProvider.stores.length} ${AppLocalizations.get('stores')}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_ios,
+                            size: 16,
+                            color: Colors.grey[400],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    if (appProvider.currentStore != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.check_circle, size: 16, color: Colors.green[600]),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${AppLocalizations.get('store')}: ${appProvider.currentStoreName}',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _openStoreList(context),
+                          icon: const Icon(Icons.store_outlined),
+                          label: Text(AppLocalizations.get('manageStores')),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
               // 语言设置
               Card(
                 margin: const EdgeInsets.all(16),
@@ -105,64 +195,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 16),
 
-              // API 配置部分
-              // API 配置部分
-              Card(
-                margin: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.blue.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(8),
+              // API 配置部分（已弃用，保留用于兼容）
+              if (appProvider.config != null && appProvider.stores.isEmpty)
+                Card(
+                  margin: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(
+                                Icons.api,
+                                color: Colors.blue,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.api,
-                              color: Colors.blue,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppLocalizations.get('apiConfig'),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppLocalizations.get('apiConfig'),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  AppLocalizations.get('pleaseFillApiConfig'),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
+                                  Text(
+                                    AppLocalizations.get('pleaseFillApiConfig'),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          Icon(
-                            appProvider.isConnected
-                                ? Icons.check_circle
-                                : Icons.warning,
-                            color: appProvider.isConnected
-                                ? Colors.green
-                                : Colors.orange,
-                          ),
-                        ],
+                            Icon(
+                              appProvider.isConnected
+                                  ? Icons.check_circle
+                                  : Icons.warning,
+                              color: appProvider.isConnected
+                                  ? Colors.green
+                                  : Colors.orange,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const Divider(height: 1),
-                    if (appProvider.config != null)
+                      const Divider(height: 1),
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
@@ -185,20 +274,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () => _openConfig(context),
-                          icon: const Icon(Icons.edit),
-                          label: Text(AppLocalizations.get('configureApi')),
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: () => _openConfig(context),
+                            icon: const Icon(Icons.edit),
+                            label: Text(AppLocalizations.get('configureApi')),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
 
               // 关于信息
               Card(
@@ -258,6 +347,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const ConfigScreen()),
+    );
+  }
+
+  void _openStoreList(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const StoreListScreen()),
     );
   }
 
