@@ -6,6 +6,7 @@ import 'screens/settings_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/more_screen.dart';
+import 'screens/store_selector_dialog.dart';
 import 'utils/constants.dart';
 import 'utils/app_localizations.dart';
 
@@ -79,11 +80,17 @@ class _MainScreenState extends State<MainScreen> {
               fit: BoxFit.contain,
             ),
             const SizedBox(width: 8),
-            Text(AppLocalizations.get('appName')),
+            Expanded(
+              child: Text(
+                AppLocalizations.get('appName'),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         centerTitle: true,
         actions: [
+          _buildStoreSelector(),
           _buildConnectionStatus(),
           IconButton(
             icon: const Icon(Icons.settings),
@@ -120,6 +127,50 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildStoreSelector() {
+    return Consumer<AppProvider>(
+      builder: (context, appProvider, child) {
+        if (!appProvider.hasStores) {
+          return const SizedBox.shrink();
+        }
+
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: InkWell(
+            onTap: () => _openStoreSelector(context),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.blue.withOpacity(0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.store, size: 16, color: Colors.blue[700]),
+                  const SizedBox(width: 6),
+                  Text(
+                    appProvider.currentStoreName,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.blue[700],
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Icon(Icons.arrow_drop_down, size: 16, color: Colors.blue[700]),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -172,6 +223,18 @@ class _MainScreenState extends State<MainScreen> {
         return const Icon(Icons.cloud_off, size: 16, color: Colors.white);
       default:
         return const Icon(Icons.error, size: 16, color: Colors.white);
+    }
+  }
+
+  void _openStoreSelector(BuildContext context) async {
+    final storeId = await showDialog<String>(
+      context: context,
+      builder: (context) => const StoreSelectorDialog(),
+    );
+
+    if (storeId != null) {
+      final appProvider = context.read<AppProvider>();
+      await appProvider.switchStore(storeId);
     }
   }
 

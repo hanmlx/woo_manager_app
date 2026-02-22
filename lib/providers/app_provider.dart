@@ -3,6 +3,7 @@ import '../models/product.dart';
 import '../models/order.dart';
 import '../models/customer.dart';
 import '../models/config.dart';
+import '../models/store_config.dart';
 import '../services/woocommerce_api.dart';
 import '../services/storage_service.dart';
 import '../utils/connectivity_helper.dart';
@@ -33,9 +34,26 @@ class AppProvider with ChangeNotifier {
     }
   }
 
-  // 配置
+  // 商店管理
+  List<StoreConfig> _stores = [];
+  List<StoreConfig> get stores => _stores;
+
+  StoreConfig? _currentStore;
+  StoreConfig? get currentStore => _currentStore;
+  String? get currentStoreId => _currentStore?.id;
+  String get currentStoreName => _currentStore?.name ?? '';
+  bool get hasStores => _stores.isNotEmpty;
+
+  // 兼容旧的Config接口
   Config? _config;
-  Config? get config => _config;
+  Config? get config => _currentStore != null
+      ? Config(
+          url: _currentStore!.url,
+          consumerKey: _currentStore!.consumerKey,
+          consumerSecret: _currentStore!.consumerSecret,
+          lastUpdated: _currentStore!.lastUsed ?? _currentStore!.createdAt,
+        )
+      : _config;
 
   // 商品数据
   List<Product> _products = [];
@@ -66,28 +84,158 @@ class AppProvider with ChangeNotifier {
 
   /// 初始化
   Future<void> initialize() async {
-    await _loadConfig();
+    // 自动迁移旧的Config
+    await _migrateConfig();
+
+    // 加载商店列表
+    await _loadStores();
+
+    // 加载当前商店
+    await _loadCurrentStore();
+
+    // 加载缓存商品
     await _loadCachedProducts();
-    if (_config?.isValid ?? false) {
+
+    // 如果有当前商店且有效，设置API并检查连接
+    if (_currentStore?.isValid ?? false) {
       _setupAPI();
       await checkConnection();
     }
   }
 
-  /// 加载配置
-  Future<void> _loadConfig() async {
-    _config = _storageService.getConfig();
+  /// 迁移旧的Config到新的StoreConfig
+  Future<void> _migrateConfig() async {
+    final migrated = await _storageService.migrateConfigToStore();
+    if (kDebugMode && migrated) {
+      print('已迁移旧的Config到新的StoreConfig');
+    }
+  }
+
+  /// 加载商店列表
+  Future<void> _loadStores() async {
+    _stores = _storageService.getAllStores();
     notifyListeners();
+  }
+
+  /// 加载当前商店
+  Future<void> _loadCurrentStore() async {
+    final currentStoreId = await _storageService.getCurrentStoreId();
+    if (currentStoreId != null) {
+      _currentStore = _storageService.getStore(currentStoreId);
+      notifyListeners();
+    }
+  }
+
+  /// 切换商店
+  Future<bool> switchStore(String storeId) async {
+    final store = _storageService.getStore(storeId);
+    if (store == null) {
+      _setError('商店不存在');
+      return false;
+    }
+
+    _setLoading(true);
+    _clearError();
+
+    try {
+      // 设置当前商店
+      await _storageService.setCurrentStoreId(storeId);
+      _currentStore = store;
+
+      // 直接加载缓存数据（零延迟切换）
+      await _loadCachedProducts();
+
+      // 设置API
+      _setupAPI();
+
+      // 检查连接
+      await checkConnection();
+
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError('切换商店失败: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// 添加商店
+  Future<bool> addStore(StoreConfig store) async {
+    _setLoading(true);
+    _clearError();
+
+    try {
+      await _storageService.addStore(store);
+      await _loadStores();
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError('添加商店失败: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// 更新商店
+  Future<bool> updateStore(StoreConfig store) async {
+    _setLoading(true);
+    _clearError();
+
+    try {
+      await _storageService.updateStore(store);
+      await _loadStores();
+
+      // 如果是当前商店，更新缓存
+      if (_currentStore?.id == store.id) {
+        _currentStore = store;
+        _setupAPI();
+      }
+
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError('更新商店失败: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// 删除商店
+  Future<bool> deleteStore(String storeId) async {
+    _setLoading(true);
+    _clearError();
+
+    try {
+      // 不能删除当前商店
+      if (_currentStore?.id == storeId) {
+        _setError('不能删除当前使用的商店');
+        return false;
+      }
+
+      await _storageService.deleteStore(storeId);
+      await _loadStores();
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError('删除商店失败: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
   }
 
   /// 设置API
   void _setupAPI() {
-    if (_config == null || !_config!.isValid) return;
-    
+    if (_currentStore == null || !_currentStore!.isValid) return;
+
     _api = WooCommerceAPI(
-      baseUrl: _config!.url,
-      consumerKey: _config!.consumerKey,
-      consumerSecret: _config!.consumerSecret,
+      baseUrl: _currentStore!.url,
+      consumerKey: _currentStore!.consumerKey,
+      consumerSecret: _currentStore!.consumerSecret,
     );
   }
 
@@ -98,7 +246,7 @@ class AppProvider with ChangeNotifier {
 
     try {
       final isOnline = await ConnectivityHelper.isConnected();
-      
+
       if (!isOnline) {
         _connectionStatus = ConnectionStatus.offline;
         notifyListeners();
@@ -108,7 +256,7 @@ class AppProvider with ChangeNotifier {
       if (_api == null) return;
 
       final result = await _api!.testConnection();
-      
+
       if (result.containsKey('error')) {
         _connectionStatus = ConnectionStatus.offline;
       } else {
@@ -121,22 +269,35 @@ class AppProvider with ChangeNotifier {
     }
   }
 
-  /// 保存配置
+  /// 保存配置（兼容旧接口）
   Future<bool> saveConfig(Config config) async {
     _setLoading(true);
     _clearError();
 
     try {
-      await _storageService.saveConfig(config);
-      _config = config;
-      _setupAPI();
-      
+      // 如果没有商店，创建一个新的商店
+      if (_stores.isEmpty) {
+        final newStore = StoreConfig.fromConfig(config, null);
+        await addStore(newStore);
+        await switchStore(newStore.id);
+      } else {
+        // 更新当前商店
+        if (_currentStore != null) {
+          final updatedStore = _currentStore!.copyWith(
+            url: config.url,
+            consumerKey: config.consumerKey,
+            consumerSecret: config.consumerSecret,
+          );
+          await updateStore(updatedStore);
+        }
+      }
+
       final result = await _api!.testConnection();
       if (result.containsKey('error')) {
         _setError(result['error']);
         return false;
       }
-      
+
       _connectionStatus = ConnectionStatus.connected;
       notifyListeners();
       return true;
@@ -167,15 +328,15 @@ class AppProvider with ChangeNotifier {
     try {
       final products = await _api!.getAllProducts();
       _products = products;
-      
+
       await _storageService.saveProducts(products);
-      
+
       _connectionStatus = ConnectionStatus.connected;
       notifyListeners();
       return true;
     } catch (e) {
       _setError('同步商品失败: ${e.toString()}');
-      
+
       // 如果有缓存，切换到离线模式
       if (_products.isNotEmpty) {
         _connectionStatus = ConnectionStatus.offline;
