@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../models/store_config.dart';
 import '../utils/app_localizations.dart';
+import 'qr_scan_screen.dart';
 
 class EditStoreScreen extends StatefulWidget {
   final StoreConfig store;
@@ -58,7 +59,9 @@ class _EditStoreScreenState extends State<EditStoreScreen> {
               _buildNameField(),
               const SizedBox(height: 16),
               _buildUrlField(),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              _buildScanQRButton(),
+              const SizedBox(height: 16),
               _buildSectionTitle(AppLocalizations.get('apiConfig')),
               const SizedBox(height: 16),
               _buildKeyField(),
@@ -163,6 +166,52 @@ class _EditStoreScreenState extends State<EditStoreScreen> {
         return null;
       },
     );
+  }
+
+  Widget _buildScanQRButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: _scanQRCode,
+        icon: const Icon(Icons.qr_code_scanner),
+        label: Text(AppLocalizations.get('scanQRCodeBtn')),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _scanQRCode() async {
+    final result = await Navigator.push<Map<String, String>>(
+      context,
+      MaterialPageRoute(builder: (context) => const QRScanScreen()),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        if (result['name'] != null && result['name']!.isNotEmpty) {
+          _nameController.text = result['name']!;
+        }
+        if (result['url'] != null && result['url']!.isNotEmpty) {
+          _urlController.text = result['url']!;
+        }
+        if (result['consumer_key'] != null && result['consumer_key']!.isNotEmpty) {
+          _keyController.text = result['consumer_key']!;
+        }
+        if (result['consumer_secret'] != null && result['consumer_secret']!.isNotEmpty) {
+          _secretController.text = result['consumer_secret']!;
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.get('scanSuccess')),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   Widget _buildSaveButton() {
