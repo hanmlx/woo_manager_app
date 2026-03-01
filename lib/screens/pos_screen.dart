@@ -4,7 +4,10 @@ import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/app_provider.dart';
 import '../models/product.dart';
+import '../models/pos_order.dart';
+import '../services/print_service.dart';
 import '../utils/app_localizations.dart';
+import 'dart:math';
 
 class POSScreen extends StatefulWidget {
   const POSScreen({super.key});
@@ -28,11 +31,19 @@ class _POSScreenState extends State<POSScreen> {
   // 手机端购物车全屏展开状态
   bool _isCartExpanded = false;
 
+  // 打印服务
+  final PrintService _printService = PrintService();
+
   @override
   void initState() {
     super.initState();
     _searchFocusNode.requestFocus();
     _enableScanGunListener();
+    _initPrintService();
+  }
+
+  Future<void> _initPrintService() async {
+    await _printService.init();
   }
 
   @override
@@ -114,6 +125,11 @@ class _POSScreenState extends State<POSScreen> {
         elevation: 0,
         actions: [
           IconButton(
+            icon: const Icon(Icons.history),
+            onPressed: _showOrderHistory,
+            tooltip: 'Order History',
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _cartItems.isEmpty ? null : _clearCart,
             tooltip: AppLocalizations.get('clear'),
@@ -173,7 +189,6 @@ class _POSScreenState extends State<POSScreen> {
   }
 
   Widget _buildProductSection() {
-    final isSmallScreen = MediaQuery.of(context).size.width < 600;
     return Column(
       children: [
         _buildSearchHeader(),
@@ -844,29 +859,53 @@ class _POSScreenState extends State<POSScreen> {
             ],
           ),
           SizedBox(height: isSmallScreen ? 1 : 4),
-          SizedBox(
-            width: double.infinity,
-            height: isSmallScreen ? 26 : 40,
-            child: ElevatedButton(
-              onPressed: _cartItems.isEmpty ? null : _showCheckoutDialog,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green[600],
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.grey[300],
-                disabledForegroundColor: Colors.grey,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(isSmallScreen ? 4 : 8),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: isSmallScreen ? 26 : 40,
+                  child: ElevatedButton.icon(
+                    icon: Icon(_printService.isConnected ? Icons.bluetooth_connected : Icons.bluetooth, size: isSmallScreen ? 12 : 16),
+                    label: Text(_printService.isConnected ? '打印机已连接' : '连接打印机'),
+                    onPressed: _showPrinterDialog,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _printService.isConnected ? Colors.blue[100] : Colors.grey[200],
+                      foregroundColor: _printService.isConnected ? Colors.blue[700] : Colors.grey[700],
+                      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 4 : 8),
+                      textStyle: TextStyle(fontSize: isSmallScreen ? 9 : 12),
+                    ),
+                  ),
                 ),
               ),
-              child: Text(
-                '立即结账',
-                style: TextStyle(
-                  fontSize: isSmallScreen ? 9 : 13,
-                  fontWeight: FontWeight.bold,
+              SizedBox(width: isSmallScreen ? 2 : 4),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  width: double.infinity,
+                  height: isSmallScreen ? 26 : 40,
+                  child: ElevatedButton(
+                    onPressed: _cartItems.isEmpty ? null : _showCheckoutDialog,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green[600],
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.grey[300],
+                      disabledForegroundColor: Colors.grey,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(isSmallScreen ? 4 : 8),
+                      ),
+                    ),
+                    child: Text(
+                      '立即结账',
+                      style: TextStyle(
+                        fontSize: isSmallScreen ? 9 : 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),
@@ -1086,6 +1125,65 @@ class _POSScreenState extends State<POSScreen> {
     );
   }
 
+  void _showPrinterDialog() async {
+    final printers = await _printService.getPrinters();
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('选择打印机'),
+        content: printers.isEmpty
+            ? const Text('未找到可用的打印机')
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('请选择打印机:'),
+                  const SizedBox(height: 16),
+                  ...printers.map((printer) => ListTile(
+                        title: Text(printer.name ?? 'Unknown'),
+                        subtitle: Text(printer.url ?? 'Unknown'),
+                        trailing: _printService.isConnected
+                            ? const Icon(Icons.check_circle, color: Colors.green)
+                            : null,
+                        onTap: () async {
+                          Navigator.pop(context);
+                          final success = await _printService.connect(printer);
+                          if (mounted) {
+                            setState(() {});
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(success ? '已选择 ${printer.name ?? 'Unknown'}' : '选择失败'),
+                                backgroundColor: success ? Colors.green : Colors.red,
+                              ),
+                            );
+                          }
+                        },
+                      )),
+                ],
+              ),
+        actions: [
+          if (_printService.isConnected)
+            TextButton(
+              onPressed: () async {
+                await _printService.disconnect();
+                if (mounted) {
+                  setState(() {});
+                  Navigator.pop(context);
+                }
+              },
+              child: const Text('取消选择'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showCheckoutDialog() {
     final total = _cartItems.fold(
       0.0,
@@ -1146,37 +1244,503 @@ class _POSScreenState extends State<POSScreen> {
     );
   }
 
-  void _completeCheckout() {
+  Future<void> _completeCheckout() async {
+    final appProvider = context.read<AppProvider>();
+    final storageService = appProvider.storageService;
+    final storeId = appProvider.currentStoreId ?? 'default';
+    final storeName = appProvider.currentStoreName.isNotEmpty ? appProvider.currentStoreName : 'POS收银';
+
+    // 计算金额
+    double subtotal = 0.0;
+    double tax = 0.0;
+    final items = <PosOrderItem>[];
+
+    for (var cartItem in _cartItems) {
+      final price = double.parse(cartItem.product.price);
+      final itemTotal = price * cartItem.quantity;
+      subtotal += itemTotal;
+
+      items.add(PosOrderItem(
+        name: cartItem.product.name,
+        sku: cartItem.product.sku.isNotEmpty ? cartItem.product.sku : '-',
+        quantity: cartItem.quantity,
+        price: '€${price.toStringAsFixed(2)}',
+        total: '€${itemTotal.toStringAsFixed(2)}',
+      ));
+    }
+
+    // 简单计算税费（假设10%）
+    tax = subtotal * 0.1;
+    final total = subtotal + tax;
+
+    // 创建订单ID
+    final orderId = '${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(10000)}';
+
+    // 创建订单对象
+    final order = PosOrder(
+      id: orderId,
+      createdAt: DateTime.now(),
+      total: '€${total.toStringAsFixed(2)}',
+      subtotal: '€${subtotal.toStringAsFixed(2)}',
+      tax: '€${tax.toStringAsFixed(2)}',
+      items: items,
+      paymentMethod: '现金',
+      synced: false,
+      storeId: storeId,
+    );
+
+    // 保存订单到本地缓存（不上传WooCommerce）
+    await storageService.savePosOrder(order);
+
+    // 清空购物车缓存
+    await storageService.clearCartState(storeId);
+
     setState(() {
       _cartItems.clear();
     });
 
+    // 打印小票
+    if (_printService.isConnected) {
+      await _printService.printReceipt(order, storeName: storeName);
+    }
+
+    if (mounted) {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.check_circle,
+                size: 80,
+                color: Colors.green[600],
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                '支付成功！',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '订单号: ${orderId.substring(0, 8).toUpperCase()}',
+                style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  void _showOrderHistory() async {
+    final appProvider = context.read<AppProvider>();
+    final storageService = appProvider.storageService;
+    final storeId = appProvider.currentStoreId;
+
+    // 获取当前商店的订单
+    List<PosOrder> orders = [];
+    if (storeId != null) {
+      orders = storageService.getPosOrdersForStore(storeId);
+    } else {
+      orders = storageService.getAllPosOrders();
+    }
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.history),
+                const SizedBox(width: 8),
+                const Text('订单历史'),
+                const Spacer(),
+                if (orders.isNotEmpty)
+                  TextButton(
+                    onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('清空所有订单'),
+                          content: const Text('确定要清空所有订单吗？此操作不可恢复。'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('取消'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              style: TextButton.styleFrom(foregroundColor: Colors.red),
+                              child: const Text('清空'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true) {
+                        if (storeId != null) {
+                          final storeOrders = storageService.getPosOrdersForStore(storeId);
+                          for (var order in storeOrders) {
+                            await storageService.deletePosOrder(order.id);
+                          }
+                        } else {
+                          await storageService.clearPosOrders();
+                        }
+                        setDialogState(() => orders.clear());
+                      }
+                    },
+                    child: const Text('清空'),
+                  ),
+              ],
+            ),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: MediaQuery.of(context).size.height * 0.6,
+              child: orders.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.receipt_long_outlined,
+                            size: 64,
+                            color: Colors.grey[300],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            '暂无订单',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: orders.length,
+                      separatorBuilder: (_, __) => const Divider(),
+                      itemBuilder: (context, index) {
+                        final order = orders[index];
+                        return _buildOrderItem(order, setDialogState);
+                      },
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('关闭'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildOrderItem(PosOrder order, StateSetter setDialogState) {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
+    final dateStr = _formatDate(order.createdAt);
+    final orderId = order.id.substring(0, 8).toUpperCase();
+
+    return Dismissible(
+      key: Key(order.id),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) async {
+        final appProvider = context.read<AppProvider>();
+        await appProvider.storageService.deletePosOrder(order.id);
+        setDialogState(() {
+          final orders = appProvider.storageService.getAllPosOrders();
+          orders.remove(order);
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('订单已删除'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      },
+      background: Container(
+        color: Colors.red,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: const Icon(
+          Icons.delete,
+          color: Colors.white,
+        ),
+      ),
+      child: InkWell(
+        onTap: () => _showOrderDetails(order),
+        child: Padding(
+          padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '订单 #$orderId',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: isSmallScreen ? 12 : 14,
+                    ),
+                  ),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isSmallScreen ? 6 : 8,
+                      vertical: isSmallScreen ? 2 : 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: order.synced ? Colors.green[50] : Colors.orange[50],
+                      borderRadius: BorderRadius.circular(isSmallScreen ? 4 : 6),
+                      border: Border.all(
+                        color: order.synced ? Colors.green[200]! : Colors.orange[200]!,
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      order.synced ? '已同步' : '未同步',
+                      style: TextStyle(
+                        color: order.synced ? Colors.green[700] : Colors.orange[700],
+                        fontSize: isSmallScreen ? 8 : 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: isSmallScreen ? 4 : 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    dateStr,
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: isSmallScreen ? 10 : 12,
+                    ),
+                  ),
+                  Text(
+                    order.total,
+                    style: TextStyle(
+                      color: Colors.green[700],
+                      fontWeight: FontWeight.bold,
+                      fontSize: isSmallScreen ? 12 : 14,
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: isSmallScreen ? 4 : 6),
+              Row(
+                children: [
+                  Icon(Icons.shopping_bag, size: isSmallScreen ? 12 : 14, color: Colors.grey[500]),
+                  SizedBox(width: isSmallScreen ? 2 : 4),
+                  Text(
+                    '${order.items.length} 件商品',
+                    style: TextStyle(
+                      color: Colors.grey[500],
+                      fontSize: isSmallScreen ? 10 : 12,
+                    ),
+                  ),
+                  SizedBox(width: isSmallScreen ? 8 : 12),
+                  Icon(Icons.payment, size: isSmallScreen ? 12 : 14, color: Colors.grey[500]),
+                  SizedBox(width: isSmallScreen ? 2 : 4),
+                  Text(
+                    order.paymentMethod,
+                    style: TextStyle(
+                      color: Colors.grey[500],
+                      fontSize: isSmallScreen ? 10 : 12,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showOrderDetails(PosOrder order) {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
+    final orderId = order.id.substring(0, 8).toUpperCase();
+    final storeName = context.read<AppProvider>().currentStoreName.isNotEmpty
+        ? context.read<AppProvider>().currentStoreName
+        : 'POS收银';
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+        title: Row(
           children: [
-            Icon(
-              Icons.check_circle,
-              size: 80,
-              color: Colors.green[600],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              '支付成功！',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            const Icon(Icons.receipt),
+            const SizedBox(width: 8),
+            const Text('订单详情'),
+            const Spacer(),
+            IconButton(
+              icon: const Icon(Icons.print),
+              onPressed: _printService.isConnected
+                  ? () {
+                      _printService.printReceipt(order, storeName: storeName);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('正在打印...'),
+                          backgroundColor: Colors.blue,
+                        ),
+                      );
+                    }
+                  : null,
+              tooltip: '重新打印',
             ),
           ],
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildDetailRow('订单号', orderId),
+                const Divider(),
+                _buildDetailRow('时间', _formatDate(order.createdAt)),
+                const Divider(),
+                _buildDetailRow('支付方式', order.paymentMethod),
+                const Divider(),
+                const Text(
+                  '商品列表',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...order.items.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final item = entry.value;
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: isSmallScreen ? 4 : 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${index + 1}. ${item.name}',
+                          style: TextStyle(
+                            fontSize: isSmallScreen ? 11 : 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${item.quantity} × ${item.price}',
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: isSmallScreen ? 10 : 12,
+                              ),
+                            ),
+                            Text(
+                              item.total,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: isSmallScreen ? 11 : 13,
+                                color: Colors.green[700],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (item.sku != '-') ...[
+                          SizedBox(height: isSmallScreen ? 2 : 4),
+                          Text(
+                            'SKU: ${item.sku}',
+                            style: TextStyle(
+                              color: Colors.grey[400],
+                              fontSize: isSmallScreen ? 9 : 10,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }),
+                const Divider(height: 24),
+                _buildDetailRow('小计', order.subtotal),
+                _buildDetailRow('税费', order.tax),
+                _buildDetailRow(
+                  '合计',
+                  order.total,
+                  isTotal: true,
+                ),
+              ],
+            ),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('确定'),
+            child: const Text('关闭'),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildDetailRow(String label, String value, {bool isTotal = false}) {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: isSmallScreen ? 2 : 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: isSmallScreen ? 11 : 13,
+              fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
+              color: isTotal ? Colors.black87 : Colors.grey[600],
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: isTotal ? 16 : (isSmallScreen ? 11 : 13),
+              fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
+              color: isTotal ? Colors.green[700] : Colors.black87,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDate(DateTime dateTime) {
+    final now = DateTime.now();
+    final difference = now.difference(dateTime);
+
+    if (difference.inMinutes < 1) {
+      return '刚刚';
+    } else if (difference.inMinutes < 60) {
+      return '${difference.inMinutes}分钟前';
+    } else if (difference.inHours < 24) {
+      return '${difference.inHours}小时前';
+    } else if (difference.inDays < 7) {
+      return '${difference.inDays}天前';
+    } else {
+      return '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')} ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+    }
   }
 }
 

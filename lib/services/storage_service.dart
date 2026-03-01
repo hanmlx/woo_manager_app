@@ -5,18 +5,21 @@ import '../models/product.dart';
 import '../models/config.dart';
 import '../models/store_config.dart';
 import '../models/scan_record.dart';
+import '../models/pos_order.dart';
 
 class StorageService {
   static const String _configBox = 'config';
   static const String _productsBox = 'products';
   static const String _scanRecordsBox = 'scan_records';
   static const String _storesBox = 'stores';
+  static const String _posOrdersBox = 'pos_orders';
 
   late Box<Config> _configBoxInstance;
   late Box<Product> _productsBoxInstance;
   late Box<ScanRecord> _scanRecordsBoxInstance;
   late Box<StoreConfig> _storesBoxInstance;
   late Box<Product> _storeProductsBoxInstance;
+  late Box<PosOrder> _posOrdersBoxInstance;
 
   /// 初始化Hive
   Future<void> init() async {
@@ -45,6 +48,12 @@ class StorageService {
     }
     if (!Hive.isAdapterRegistered(5)) {
       Hive.registerAdapter(StoreConfigAdapter());
+    }
+    if (!Hive.isAdapterRegistered(6)) {
+      Hive.registerAdapter(PosOrderAdapter());
+    }
+    if (!Hive.isAdapterRegistered(7)) {
+      Hive.registerAdapter(PosOrderItemAdapter());
     }
 
     // 打开Box（添加异常处理）
@@ -91,6 +100,17 @@ class StorageService {
         // 删除失败可能因为文件被占用，忽略
       }
       _storesBoxInstance = await Hive.openBox<StoreConfig>(_storesBox);
+    }
+
+    try {
+      _posOrdersBoxInstance = await Hive.openBox<PosOrder>(_posOrdersBox);
+    } catch (e) {
+      try {
+        await Hive.deleteBoxFromDisk(_posOrdersBox);
+      } catch (deleteError) {
+        // 删除失败可能因为文件被占用，忽略
+      }
+      _posOrdersBoxInstance = await Hive.openBox<PosOrder>(_posOrdersBox);
     }
 
     // 获取或创建当前商店的产品Box
@@ -365,4 +385,84 @@ class StorageService {
   Future<String?> getLanguage() async {
     return await getString('language');
   }
+
+  // ========== POS订单管理 ==========
+
+  /// 保存POS订单
+  Future<void> savePosOrder(PosOrder order) async {
+    await _posOrdersBoxInstance.put(order.id, order);
+  }
+
+  /// 获取所有POS订单
+  List<PosOrder> getAllPosOrders() {
+    return _posOrdersBoxInstance.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  /// 获取指定商店的POS订单
+  List<PosOrder> getPosOrdersForStore(String storeId) {
+    return _posOrdersBoxInstance.values
+        .where((order) => order.storeId == storeId)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  /// 获取指定日期范围的POS订单
+  List<PosOrder> getPosOrdersByDateRange(DateTime start, DateTime end, {String? storeId}) {
+    var orders = _posOrdersBoxInstance.values.where((order) {
+      final inRange = order.createdAt.isAfter(start) && order.createdAt.isBefore(end);
+      final matchesStore = storeId == null || order.storeId == storeId;
+      return inRange && matchesStore;
+    }).toList();
+    orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return orders;
+  }
+
+  /// 根据ID获取POS订单
+  PosOrder? getPosOrderById(String id) {
+    return _posOrdersBoxInstance.get(id);
+  }
+
+  /// 删除POS订单
+  Future<void> deletePosOrder(String id) async {
+    await _posOrdersBoxInstance.delete(id);
+  }
+
+  /// 清空所有POS订单
+  Future<void> clearPosOrders() async {
+    await _posOrdersBoxInstance.clear();
+  }
+
+  /// 获取POS订单数量
+  int getPosOrdersCount() {
+    return _posOrdersBoxInstance.length;
+  }
+
+  /// 获取指定商店的POS订单数量
+  int getPosOrdersCountForStore(String storeId) {
+    return _posOrdersBoxInstance.values
+        .where((order) => order.storeId == storeId)
+        .length;
+  }
+
+  // ========== POS购物车缓存 ==========
+
+  /// 保存购物车状态（防止闪退丢失）
+  Future<void> saveCartState(String storeId, Map<String, dynamic> cartData) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('cart_$storeId', cartData.toString());
+  }
+
+  /// 恢复购物车状态
+  Future<String?> getCartState(String storeId) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('cart_$storeId');
+  }
+
+  /// 清空购物车缓存
+  Future<void> clearCartState(String storeId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('cart_$storeId');
+  }
 }
+
