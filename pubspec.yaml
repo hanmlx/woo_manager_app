@@ -35,10 +35,7 @@ dependencies:
   
   # 网络状态检测
   connectivity_plus: ^5.0.2
-  
-  # 权限请求
-  permission_handler: ^11.1.0
-  
+
   # 日期格式化
   intl: ^0.19.0
 
@@ -70,8 +67,9 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/fonts/
 
   fonts:
-    - family: SourceCodePro
+    - family: NotoSansSC
       fonts:
-        - asset: assets/fonts/SourceCodePro-Regular.ttf
+        - asset: assets/fonts/NotoSansSC-Regular.ttf

@@ -865,12 +865,12 @@ class _POSScreenState extends State<POSScreen> {
                 child: SizedBox(
                   height: isSmallScreen ? 26 : 40,
                   child: ElevatedButton.icon(
-                    icon: Icon(_printService.isConnected ? Icons.bluetooth_connected : Icons.bluetooth, size: isSmallScreen ? 12 : 16),
-                    label: Text(_printService.isConnected ? '打印机已连接' : '连接打印机'),
-                    onPressed: _showPrinterDialog,
+                    icon: Icon(Icons.print, size: isSmallScreen ? 12 : 16),
+                    label: const Text('测试打印'),
+                    onPressed: _testPrint,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _printService.isConnected ? Colors.blue[100] : Colors.grey[200],
-                      foregroundColor: _printService.isConnected ? Colors.blue[700] : Colors.grey[700],
+                      backgroundColor: Colors.blue[100],
+                      foregroundColor: Colors.blue[700],
                       padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 4 : 8),
                       textStyle: TextStyle(fontSize: isSmallScreen ? 9 : 12),
                     ),
@@ -1125,63 +1125,17 @@ class _POSScreenState extends State<POSScreen> {
     );
   }
 
-  void _showPrinterDialog() async {
-    final printers = await _printService.getPrinters();
-
-    if (!mounted) return;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('选择打印机'),
-        content: printers.isEmpty
-            ? const Text('未找到可用的打印机')
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('请选择打印机:'),
-                  const SizedBox(height: 16),
-                  ...printers.map((printer) => ListTile(
-                        title: Text(printer.name ?? 'Unknown'),
-                        subtitle: Text(printer.url ?? 'Unknown'),
-                        trailing: _printService.isConnected
-                            ? const Icon(Icons.check_circle, color: Colors.green)
-                            : null,
-                        onTap: () async {
-                          Navigator.pop(context);
-                          final success = await _printService.connect(printer);
-                          if (mounted) {
-                            setState(() {});
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(success ? '已选择 ${printer.name ?? 'Unknown'}' : '选择失败'),
-                                backgroundColor: success ? Colors.green : Colors.red,
-                              ),
-                            );
-                          }
-                        },
-                      )),
-                ],
-              ),
-        actions: [
-          if (_printService.isConnected)
-            TextButton(
-              onPressed: () async {
-                await _printService.disconnect();
-                if (mounted) {
-                  setState(() {});
-                  Navigator.pop(context);
-                }
-              },
-              child: const Text('取消选择'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
-          ),
-        ],
-      ),
-    );
+  void _testPrint() async {
+    // 测试打印 - 打开系统打印对话框
+    final success = await _printService.testPrint();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(success ? '测试打印已发送' : '测试打印失败'),
+          backgroundColor: success ? Colors.green : Colors.red,
+        ),
+      );
+    }
   }
 
   void _showCheckoutDialog() {
@@ -1248,7 +1202,7 @@ class _POSScreenState extends State<POSScreen> {
     final appProvider = context.read<AppProvider>();
     final storageService = appProvider.storageService;
     final storeId = appProvider.currentStoreId ?? 'default';
-    final storeName = appProvider.currentStoreName.isNotEmpty ? appProvider.currentStoreName : 'POS收银';
+    final storeName = appProvider.currentStoreName.isNotEmpty ? appProvider.currentStoreName : '开销售单';
 
     // 计算金额
     double subtotal = 0.0;
@@ -1300,9 +1254,7 @@ class _POSScreenState extends State<POSScreen> {
     });
 
     // 打印小票
-    if (_printService.isConnected) {
-      await _printService.printReceipt(order, storeName: storeName);
-    }
+    await _printService.printReceipt(order, storeName: storeName);
 
     if (mounted) {
       showDialog(
@@ -1578,7 +1530,7 @@ class _POSScreenState extends State<POSScreen> {
     final orderId = order.id.substring(0, 8).toUpperCase();
     final storeName = context.read<AppProvider>().currentStoreName.isNotEmpty
         ? context.read<AppProvider>().currentStoreName
-        : 'POS收银';
+        : '开销售单';
 
     showDialog(
       context: context,
@@ -1591,17 +1543,15 @@ class _POSScreenState extends State<POSScreen> {
             const Spacer(),
             IconButton(
               icon: const Icon(Icons.print),
-              onPressed: _printService.isConnected
-                  ? () {
-                      _printService.printReceipt(order, storeName: storeName);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('正在打印...'),
-                          backgroundColor: Colors.blue,
-                        ),
-                      );
-                    }
-                  : null,
+              onPressed: () {
+                _printService.printReceipt(order, storeName: storeName);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('正在打印...'),
+                    backgroundColor: Colors.blue,
+                  ),
+                );
+              },
               tooltip: '重新打印',
             ),
           ],
